@@ -9,6 +9,7 @@ import {
   getDashboardSummary,
   getExpenseById,
   getOrderById,
+  getTopSellingProducts,
   getTransactionById,
   listProducts,
   listTransactions,
@@ -130,6 +131,8 @@ async function safeCall<T>(fn: () => Promise<T>, fallback: T, label: string): Pr
 async function bootstrap() {
   const today = localDate();
   const monthFrom = `${today.slice(0, 7)}-01`;
+  const yesterday = dateOffset(today, -1);
+  const weekFrom = dateOffset(today, -6);
   const [
     products,
     transactions,
@@ -140,16 +143,24 @@ async function bootstrap() {
     dailyHistory,
     prevYesterdaySummary,
     prevWeekSummary,
+    topToday,
+    topYesterday,
+    topWeek,
+    topMonth,
   ] = await Promise.all([
     safeCall(() => listProducts(), [], 'listProducts'),
     safeCall(() => listTransactions(100, 0), [], 'listTransactions'),
     safeCall(() => getDashboardSummary(today, today), defaultSummary(), 'todaySummary'),
-    safeCall(() => getDashboardSummary(dateOffset(today, -1), dateOffset(today, -1)), defaultSummary(), 'yesterdaySummary'),
-    safeCall(() => getDashboardSummary(dateOffset(today, -6), today), defaultSummary(), 'weekSummary'),
+    safeCall(() => getDashboardSummary(yesterday, yesterday), defaultSummary(), 'yesterdaySummary'),
+    safeCall(() => getDashboardSummary(weekFrom, today), defaultSummary(), 'weekSummary'),
     safeCall(() => getDashboardSummary(monthFrom, today), defaultSummary(), 'monthSummary'),
     safeCall(() => getDailyReport(dateOffset(today, -4), today, 5), [], 'dailyHistory'),
     safeCall(() => getDashboardSummary(dateOffset(today, -2), dateOffset(today, -2)), defaultSummary(), 'prevYesterdaySummary'),
     safeCall(() => getDashboardSummary(dateOffset(today, -13), dateOffset(today, -7)), defaultSummary(), 'prevWeekSummary'),
+    safeCall(() => getTopSellingProducts(today, today, 20), [], 'topToday'),
+    safeCall(() => getTopSellingProducts(yesterday, yesterday, 20), [], 'topYesterday'),
+    safeCall(() => getTopSellingProducts(weekFrom, today, 20), [], 'topWeek'),
+    safeCall(() => getTopSellingProducts(monthFrom, today, 20), [], 'topMonth'),
   ]);
   return {
     date: today,
@@ -161,6 +172,12 @@ async function bootstrap() {
       yesterday: yesterdaySummary,
       '7days': weekSummary,
       month: monthSummary,
+    },
+    topProducts: {
+      today: topToday,
+      yesterday: topYesterday,
+      '7days': topWeek,
+      month: topMonth,
     },
     previousSummaries: {
       today: yesterdaySummary,
@@ -193,6 +210,12 @@ export async function handleNativeBridgeRequest(method: string, rawPayload: unkn
             '7days': defaultSummary(),
             month: defaultSummary(),
           },
+          topProducts: {
+            today: [],
+            yesterday: [],
+            '7days': [],
+            month: [],
+          },
           previousSummaries: {
             today: defaultSummary(),
             yesterday: defaultSummary(),
@@ -205,9 +228,12 @@ export async function handleNativeBridgeRequest(method: string, rawPayload: unkn
       const period = stringValue(payload.period, 'Khoảng thời gian', 20);
       const { from, to } = rangeFor(period);
       const tSql = Date.now();
-      const res = await getDashboardSummary(from, to);
+      const [summary, topProducts] = await Promise.all([
+        getDashboardSummary(from, to),
+        getTopSellingProducts(from, to, 20),
+      ]);
       console.log(`[FT-SQL-TIMING] dashboard.summary took ${Date.now() - tSql}ms`);
-      return res;
+      return { ...summary, topProducts };
     }
     case 'reports.summary': {
       const from = String(payload.from || '').trim().slice(0, 10) || localDate();

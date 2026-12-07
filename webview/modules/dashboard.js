@@ -4,6 +4,10 @@ function summaryFor(period) {
   return state.summaries[period] || { revenue: 0, orders: 0, purchases: 0, other: 0, profit: 0 };
 }
 
+function topProductsFor(period) {
+  return Array.isArray(state.topProducts?.[period]) ? state.topProducts[period] : [];
+}
+
 function setMetric(id, amount, kind, sizeCls) {
   const node = document.getElementById(id);
   if (!node) return;
@@ -78,22 +82,39 @@ function renderDashboard(animateList) {
           : 'Khuya nay chốt đơn!';
   setText('dash-greeting', greeting);
   updateDashFilterPill();
-  const list = document.getElementById('dash-transaction-list');
+  const topTitles = {
+    today: 'Món bán chạy hôm nay',
+    yesterday: 'Món bán chạy hôm qua',
+    '7days': 'Món bán chạy 7 ngày qua',
+    month: 'Món bán chạy tháng này',
+  };
+  setText('dash-top-products-title', topTitles[state.currentDashboardFilter] || 'Món bán chạy hôm nay');
+  const list = document.getElementById('dash-top-products-list');
   if (!list) return;
   list.replaceChildren();
-  if (!state.transactions.length) {
-    list.innerHTML = '<p class="py-4 text-center text-xs text-neutral-400">Chưa có giao dịch.</p>';
+  const topItems = topProductsFor(state.currentDashboardFilter);
+  if (!topItems.length) {
+    const emptyMsg = state.currentDashboardFilter === 'today'
+      ? 'Chưa có món nào được bán hôm nay.'
+      : 'Chưa có món nào được bán trong kỳ này.';
+    list.innerHTML = `<p class="py-7 px-3.5 text-center text-xs text-neutral-400">${emptyMsg}</p>`;
     return;
   }
-  state.transactions.slice(0, 4).forEach((transaction) => {
-    const income = transaction.amount > 0;
+  const header = document.createElement('div');
+  header.className = 'flex items-center justify-between gap-3 px-3.5 py-2 bg-neutral-50/80 border-b border-neutral-100 text-[10px] font-semibold uppercase tracking-wider text-neutral-400 select-none';
+  header.innerHTML = '<span>Món</span><span>Đã bán</span>';
+  list.appendChild(header);
+
+  const body = document.createElement('div');
+  body.className = 'divide-y divide-neutral-100';
+  topItems.forEach((item) => {
     const row = document.createElement('div');
-    row.className = 'bg-white p-2.5 rounded-2xl border border-neutral-200/80 shadow-sm flex items-center justify-between cursor-pointer hover:bg-neutral-50 active:scale-[0.98] transition-transform';
-    row.innerHTML = `<div class="flex items-center gap-2.5 min-w-0 flex-1 pr-2"><div class="w-8 h-8 rounded-xl ${income ? 'bg-emerald-50 text-emerald-600' : 'bg-orange-50 text-orange-600'} flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[16px]">${income ? 'arrow_downward' : 'arrow_upward'}</span></div><div class="min-w-0 flex-1"><p class="text-xs font-bold text-neutral-900 truncate">${escapeHtml(transaction.title)}</p><p class="text-[10px] text-neutral-400 truncate mt-0.5">${escapeHtml(transaction.time)} • ${escapeHtml(transaction.method)}</p></div></div><div class="text-right shrink-0"><span class="text-xs font-bold whitespace-nowrap tabular-nums ${income ? 'text-emerald-600' : 'text-orange-600'}">${income ? '+' : '−'}${formatMoney(Math.abs(transaction.amount))} đ</span><span class="block text-[9px] text-neutral-400">Chi tiết ›</span></div>`;
-    row.addEventListener('click', () => void openTxDetailModal(transaction));
-    list.appendChild(row);
+    row.className = 'flex items-center justify-between gap-3 px-3.5 py-2.5';
+    row.innerHTML = `<span class="text-[12.5px] font-semibold text-neutral-900 truncate min-w-0 flex-1">${escapeHtml(item.product_name)}</span><span class="text-[13px] font-extrabold text-primary tabular-nums whitespace-nowrap shrink-0">${formatMoney(item.quantity_sold)}</span>`;
+    body.appendChild(row);
   });
-  if (animateList) applyListStagger(list);
+  list.appendChild(body);
+  if (animateList) applyListStagger(body);
 }
 
 function updateDashFilterPill() {
@@ -112,11 +133,15 @@ async function setDashboardFilter(period) {
       : 'flex-1 relative py-1.5 px-1 rounded-lg text-neutral-500 hover:text-neutral-900 text-center whitespace-nowrap transition-colors';
   });
   updateDashFilterPill();
+  if (state.summaries[period]) renderDashboard(true);
   try {
     const summary = await requestNative('dashboard.summary', { period });
     state.summaries[period] = summary;
+    if (Array.isArray(summary?.topProducts)) {
+      state.topProducts[period] = summary.topProducts;
+    }
     if (reqId !== _dashFilterReqId) return;
-    renderDashboard();
+    renderDashboard(false);
   } catch (error) {
     if (reqId === _dashFilterReqId) reportError(error);
   }

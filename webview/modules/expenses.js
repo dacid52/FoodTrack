@@ -16,14 +16,13 @@ function openExpenseModal(type) {
   setText('expense-modal-title', 'Ghi nhận chi phí');
   const amountInput = document.getElementById('exp-amount-input');
   if (amountInput) { amountInput.value = ''; delete amountInput.dataset.raw; }
-  ['exp-content-input', 'exp-note-input'].forEach((id) => { const input = document.getElementById(id); if (input) input.value = ''; });
+  const contentInput = document.getElementById('exp-content-input');
+  if (contentInput) contentInput.value = '';
   updateExpenseButtonText();
   showOverlay(document.getElementById('expense-modal'));
   setExpenseType(state.expenseType);
-  setExpensePayMethod('cash');
   requestAnimationFrame(() => {
     positionSlidingPill('exp-type-pill', `exp-type-${state.expenseType}`);
-    positionSlidingPill('exp-pay-pill', `exp-pay-${state.expensePayMethod}`);
   });
 }
 
@@ -43,15 +42,11 @@ function openEditExpenseModal(tx) {
   }
   const contentInput = document.getElementById('exp-content-input');
   if (contentInput) contentInput.value = (exp && exp.title) || tx.title || '';
-  const noteInput = document.getElementById('exp-note-input');
-  if (noteInput) noteInput.value = (exp && exp.note != null) ? exp.note : (tx.desc || '');
   updateExpenseButtonText();
   showOverlay(document.getElementById('expense-modal'));
   setExpenseType(state.expenseType);
-  setExpensePayMethod((exp && exp.payment_method) || tx.payment_method || tx.method || 'cash');
   requestAnimationFrame(() => {
     positionSlidingPill('exp-type-pill', `exp-type-${state.expenseType}`);
-    positionSlidingPill('exp-pay-pill', `exp-pay-${state.expensePayMethod}`);
   });
 }
 
@@ -73,19 +68,6 @@ function setExpenseType(type) {
   positionSlidingPill('exp-type-pill', `exp-type-${state.expenseType}`);
 }
 
-function setExpensePayMethod(method) {
-  state.expensePayMethod = method === 'transfer' || method === 'Chuyển khoản'
-    ? 'transfer'
-    : method === 'debt' || method === 'Ghi nợ' ? 'debt' : 'cash';
-  ['cash', 'transfer', 'debt'].forEach((value) => {
-    const button = document.getElementById(`exp-pay-${value}`);
-    if (button) button.className = value === state.expensePayMethod
-      ? 'relative py-1.5 px-1 rounded-lg text-[11px] sm:text-xs font-bold text-neutral-900 whitespace-nowrap transition-colors text-center'
-      : 'relative py-1.5 px-1 rounded-lg text-[11px] sm:text-xs font-medium text-neutral-600 hover:text-neutral-900 whitespace-nowrap transition-colors text-center';
-  });
-  positionSlidingPill('exp-pay-pill', `exp-pay-${state.expensePayMethod}`);
-}
-
 function formatExpenseAmountInput() {
   formatVndInput(document.getElementById('exp-amount-input'));
 }
@@ -104,7 +86,7 @@ async function saveExpenseRecord() {
   if (state.busy) return;
   const amount = expenseAmountValue();
   const title = document.getElementById('exp-content-input')?.value.trim() || '';
-  const note = document.getElementById('exp-note-input')?.value.trim() || '';
+  const note = '';
   if (!Number.isSafeInteger(amount) || amount <= 0 || !title) {
     showToast('Nhập nội dung và số tiền hợp lệ.', true);
     return;
@@ -120,7 +102,7 @@ async function saveExpenseRecord() {
         amountVnd: amount,
         title,
         note,
-        paymentMethod: state.expensePayMethod,
+        paymentMethod: 'cash',
         occurredAt,
       });
       closeExpenseModal();
@@ -133,7 +115,7 @@ async function saveExpenseRecord() {
         amountVnd: amount,
         title,
         note,
-        paymentMethod: state.expensePayMethod,
+        paymentMethod: 'cash',
         occurredAt,
       });
       closeExpenseModal();
@@ -201,14 +183,15 @@ async function openTxDetailModal(transaction) {
     }
     setText('tx-modal-title', tx.title);
     setText('tx-modal-time', formatDateTimeVi(tx.occurred_at) || formatTime(tx.occurred_at));
-    setText('tx-modal-method', tx.method);
     setText('tx-modal-id', tx.id);
-    document.getElementById('tx-modal-desc-wrap')?.classList.toggle('hidden', isOrder);
+    const idRow = document.getElementById('tx-modal-id-row');
+    if (idRow) {
+      idRow.classList.toggle('border-b', isOrder);
+      idRow.classList.toggle('border-neutral-200/60', isOrder);
+    }
     document.getElementById('tx-modal-items-wrap')?.classList.toggle('hidden', !isOrder);
     if (isOrder) {
       renderTxModalItems(detail.rawItems || []);
-    } else {
-      setText('tx-modal-desc', detail.items || '—');
     }
     const actions = document.getElementById('tx-modal-actions');
     const editable = isSameDayTransaction(tx);
@@ -272,7 +255,6 @@ function openEditOrderModal() {
   state.editingOrder = {
     id: tx.id,
     title: tx.title,
-    paymentMethod: tx.detail && tx.detail.order ? tx.detail.order.payment_method : 'cash',
     items: rawItems
       .filter((item) => item.product_id)
       .map((item) => {
@@ -306,7 +288,6 @@ function openEditOrderModal() {
       });
     }
   }
-  setEditOrderPay(state.editingOrder.paymentMethod === 'transfer' ? 'transfer' : state.editingOrder.paymentMethod === 'debt' ? 'debt' : 'cash');
   setText('edit-order-subtitle', tx.title);
   renderEditOrderItems();
   showOverlay(document.getElementById('edit-order-modal'));
@@ -360,18 +341,6 @@ function addEditOrderItem() {
   renderEditOrderItems();
 }
 
-function setEditOrderPay(method) {
-  const order = state.editingOrder;
-  if (!order) return;
-  order.paymentMethod = method === 'transfer' || method === 'debt' ? method : 'cash';
-  ['cash', 'transfer', 'debt'].forEach((value) => {
-    const button = document.getElementById(`edit-order-pay-${value}`);
-    if (button) button.className = value === order.paymentMethod
-      ? 'py-1.5 px-1 rounded-lg bg-white text-neutral-900 shadow-sm whitespace-nowrap text-center'
-      : 'py-1.5 px-1 rounded-lg hover:text-neutral-900 whitespace-nowrap text-center';
-  });
-}
-
 async function saveEditOrder() {
   const order = state.editingOrder;
   if (!order || state.busy) return;
@@ -383,7 +352,7 @@ async function saveEditOrder() {
   try {
     await runWrite('orders.update', {
       id: order.id,
-      paymentMethod: order.paymentMethod,
+      paymentMethod: 'cash',
       items: order.items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
     });
     closeEditOrderModal();

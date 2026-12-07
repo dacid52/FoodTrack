@@ -3,7 +3,7 @@
 const state = {
   currentTab: 'dashboard',
   currentDashboardFilter: 'today',
-  statsPeriod: 'month',
+  statsPeriod: 'day',
   statsMonthOffset: 0,
   products: [],
   transactions: [],
@@ -11,11 +11,10 @@ const state = {
   historySummary: null,
   dailyHistory: [],
   summaries: {},
+  topProducts: {},
   previousSummaries: {},
   cart: Object.create(null),
-  paymentMethod: 'cash',
   expenseType: 'import',
-  expensePayMethod: 'cash',
   menuSearchQuery: '',
   menuStatusFilter: 'all',
   salesSearchQuery: '',
@@ -384,7 +383,7 @@ function setBusy(busy) {
 }
 
 function clearSampleContent() {
-  ['dash-transaction-list', 'sales-product-grid', 'menu-items-list', 'stats-daily-list', 'history-items-list']
+  ['dash-top-products-list', 'sales-product-grid', 'menu-items-list', 'stats-daily-list', 'history-items-list']
     .forEach((id) => { const node = document.getElementById(id); if (node) node.replaceChildren(); });
   ['dash-profit-val', 'dash-revenue-val', 'dash-cost-goods', 'dash-cost-other',
     'stats-net-revenue', 'stats-total-revenue', 'stats-cost-goods',

@@ -90,6 +90,7 @@ function refreshAll(forceAfterWrite) {
     state.transactions = data.transactions;
     state.dailyHistory = data.dailyHistory;
     state.summaries = data.summaries;
+    state.topProducts = data.topProducts || {};
     state.previousSummaries.today = data.summaries.yesterday;
     if (state.historyDaySub === 'today') {
       state.historyCustomDate = localDate();
@@ -125,11 +126,9 @@ Object.assign(window, {
   closeEditOrderModal,
   closeExpenseModal,
   closeHistoryDatePicker,
-  closeImageCropModal,
   closeMenuModal,
   closeTxDetailModal,
   confirmDeleteProduct,
-  confirmImageCrop,
   confirmOrder,
   deleteProduct,
   drillIntoSelectedStatsDay,
@@ -153,7 +152,6 @@ Object.assign(window, {
   pickHistoryDate,
   pickHistoryMonth,
   pickHistoryYear,
-  pickProductImage,
   promptDeleteOrder,
   removeEditOrderItem,
   resetStatsOffset,
@@ -162,13 +160,10 @@ Object.assign(window, {
   saveMenuItem,
   selectQuickDay,
   setDashboardFilter,
-  setEditOrderPay,
-  setExpensePayMethod,
   setExpenseType,
   setHistoryFilter,
   setHistoryTimeMode,
   setMenuStatusFilter,
-  setPaymentMethod,
   setStatsDayFilter,
   setStatsPeriod,
   showHelpGuide,
@@ -178,13 +173,11 @@ Object.assign(window, {
   toggleProductStatus,
   updateCartQuantity,
   updateExpenseButtonText,
-  updateMenuImagePreview,
 });
 
 function setInitialDisplay() {
   clearSampleContent();
   ensureMenuDialogs();
-  ensureImagePickerButton();
   initializeHistoryControls();
   switchTab('dashboard');
   if (document.fonts && document.fonts.ready) {
@@ -241,10 +234,6 @@ window.addEventListener('resize', () => {
   if (state.currentTab === 'history') { updateHistTimePill(); updateHistFilterPill(); }
   if (!document.getElementById('expense-modal')?.classList.contains('hidden')) {
     positionSlidingPill('exp-type-pill', `exp-type-${state.expenseType}`);
-    positionSlidingPill('exp-pay-pill', `exp-pay-${state.expensePayMethod}`);
-  }
-  if (!document.getElementById('sales-cart-sheet')?.classList.contains('hidden')) {
-    positionSlidingPill('sheet-pay-pill', `sheet-pay-${state.paymentMethod}`);
   }
   if (heightChanged) {
     const activeEl = document.activeElement;
@@ -265,12 +254,10 @@ const modalClosers = {
   'delete-product-modal': closeDeleteProductModal,
   'sales-cart-sheet': closeCartSheet,
   'history-date-picker-modal': closeHistoryDatePicker,
-  'image-crop-modal': closeImageCropModal,
 };
 
 // Thứ tự ưu tiên đóng modal từ lớp cao nhất xuống thấp nhất khi bấm Back / vuốt cạnh Android
 const MODAL_BACK_ORDER = [
-  'image-crop-modal',
   'delete-product-modal',
   'delete-order-confirm-modal',
   'expense-modal',
@@ -380,7 +367,7 @@ document.addEventListener('click', (event) => {
   }
 
   function isInteractiveControl(target) {
-    return Boolean(target instanceof HTMLElement && target.closest('#crop-viewport, input, textarea, select, option'));
+    return Boolean(target instanceof HTMLElement && target.closest('input, textarea, select, option'));
   }
 
   function startDrag(clientX, clientY, target, isMouse) {
@@ -407,7 +394,7 @@ document.addEventListener('click', (event) => {
       && headerEl.contains(target)
       && !(target instanceof HTMLElement && target.closest('button, a'))
     );
-    const baseAlpha = overlay.id === 'image-crop-modal' ? 0.42 : 0.28;
+    const baseAlpha = 0.28;
 
     drag = {
       overlay,

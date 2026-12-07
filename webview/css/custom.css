@@ -177,9 +177,6 @@ input, textarea, select {
   background-color: rgba(0, 0, 0, 0.28) !important;
   animation: ftOverlayIn 0.2s ease-out;
 }
-#image-crop-modal {
-  background-color: rgba(0, 0, 0, 0.42) !important;
-}
 [id$="-modal"] > div:first-child, [id$="-sheet"] > div:first-child {
   width: 100%;
   max-width: 540px;

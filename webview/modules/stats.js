@@ -11,7 +11,7 @@ function updateStatsTabPill() {
 }
 
 function setStatsPeriod(period) {
-  const normalized = ['day', 'week', 'month'].includes(period) ? period : 'month';
+  const normalized = ['day', 'week', 'month'].includes(period) ? period : 'day';
   state.statsPeriod = normalized;
   state.statsMonthOffset = 0;
   ['day', 'week', 'month'].forEach((value) => {
@@ -404,7 +404,7 @@ let _statsRefreshReqId = 0;
 
 async function refreshStats() {
   const reqId = ++_statsRefreshReqId;
-  if (!['day', 'week', 'month'].includes(state.statsPeriod)) state.statsPeriod = 'month';
+  if (!['day', 'week', 'month'].includes(state.statsPeriod)) state.statsPeriod = 'day';
   updateStatsTabPill();
   const range = statsRange();
   const offset = state.statsMonthOffset || 0;

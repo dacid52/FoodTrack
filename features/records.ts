@@ -546,6 +546,33 @@ export async function getTransactionById(id: string) {
   );
 }
 
+export async function getTopSellingProducts(from: string, to: string, limit = 20) {
+  const db = await getDatabase();
+  const toExclusive = nextDay(to);
+  return db.getAllAsync<{
+    product_id: string | null;
+    product_name: string;
+    quantity_sold: number;
+    revenue_vnd: number;
+  }>(
+    `SELECT
+       oi.product_id AS product_id,
+       COALESCE(p.name, oi.product_name) AS product_name,
+       SUM(oi.quantity) AS quantity_sold,
+       SUM(oi.quantity * oi.unit_price_vnd) AS revenue_vnd
+     FROM order_items oi
+     INNER JOIN orders o ON o.id = oi.order_id AND o.deleted_at IS NULL
+     LEFT JOIN products p ON p.id = oi.product_id AND p.deleted_at IS NULL
+     WHERE oi.deleted_at IS NULL
+       AND o.created_at >= ?
+       AND o.created_at < ?
+     GROUP BY COALESCE(oi.product_id, oi.product_name)
+     ORDER BY quantity_sold DESC, revenue_vnd DESC, product_name COLLATE NOCASE ASC
+     LIMIT ?`,
+    from, toExclusive, limit,
+  );
+}
+
 export async function getDailyReport(from: string, to: string, limit = 31) {
   const db = await getDatabase();
   const toExclusive = nextDay(to);

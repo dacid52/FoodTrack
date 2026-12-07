@@ -18,17 +18,19 @@ function renderSalesProducts(popProductId) {
   }
   products.forEach((product) => {
     const card = document.createElement('div');
-    card.className = 'bg-white rounded-2xl border border-neutral-200/80 p-2 flex flex-col justify-between shadow-sm relative overflow-hidden transition-transform duration-150 hover:border-neutral-300 cursor-pointer active:scale-[0.97] active:border-primary/50';
-    const image = product.image_uri ? `<img src="${escapeHtml(product.image_uri)}" alt="${escapeHtml(product.name)}" class="w-full aspect-square rounded-xl object-cover">` : '<div class="w-full aspect-square rounded-xl bg-neutral-100 flex items-center justify-center text-neutral-400"><span class="material-symbols-outlined text-3xl">restaurant</span></div>';
     const quantity = state.cart[product.id] || 0;
     const popClass = popProductId && popProductId === product.id ? ' ft-pop' : '';
+    card.className = quantity > 0
+      ? 'bg-orange-50/45 rounded-2xl border border-primary/50 ring-1 ring-primary/15 p-3 flex flex-col justify-between min-h-[96px] shadow-sm relative overflow-hidden transition-all duration-150 cursor-pointer active:scale-[0.97]'
+      : 'bg-white rounded-2xl border border-neutral-200/80 p-3 flex flex-col justify-between min-h-[96px] shadow-sm relative overflow-hidden transition-all duration-150 hover:border-neutral-300 cursor-pointer active:scale-[0.97] active:border-primary/50';
     const action = quantity > 0
-      ? `<div class="flex items-center bg-neutral-100 rounded-lg p-0.5 border border-neutral-200 shrink-0"><button data-step="-1" class="w-6 h-6 rounded flex items-center justify-center bg-white text-neutral-700 font-bold active:scale-90 transition-transform" aria-label="Giảm ${escapeHtml(product.name)}">−</button><span class="min-w-[20px] px-0.5 text-center font-bold text-neutral-900 text-xs tabular-nums${popClass}">${quantity}</span><button data-step="1" class="w-6 h-6 rounded flex items-center justify-center bg-white text-neutral-700 font-bold active:scale-90 transition-transform" aria-label="Tăng ${escapeHtml(product.name)}">+</button></div>`
+      ? `<div class="flex items-center bg-white rounded-lg p-0.5 border border-orange-200/80 shrink-0"><button data-step="-1" class="w-6 h-6 rounded flex items-center justify-center bg-neutral-100 text-neutral-700 font-bold active:scale-90 transition-transform" aria-label="Giảm ${escapeHtml(product.name)}">−</button><span class="min-w-[20px] px-0.5 text-center font-extrabold text-primary text-xs tabular-nums${popClass}">${quantity}</span><button data-step="1" class="w-6 h-6 rounded flex items-center justify-center bg-neutral-100 text-neutral-700 font-bold active:scale-90 transition-transform" aria-label="Tăng ${escapeHtml(product.name)}">+</button></div>`
       : `<button class="w-7 h-7 rounded-lg bg-neutral-900 text-white hover:bg-primary active:scale-90 flex items-center justify-center transition-transform shadow-sm shrink-0" aria-label="Thêm ${escapeHtml(product.name)}"><span class="material-symbols-outlined text-[16px]">add</span></button>`;
     const priceCls = quantity > 0
-      ? (Number(product.price_vnd) >= 100000 ? 'text-[10px] tracking-tight' : 'text-[11px]')
+      ? (Number(product.price_vnd) >= 100000 ? 'text-[10.5px] tracking-tight' : 'text-xs')
       : 'text-xs';
-    card.innerHTML = `<div><div class="w-full aspect-square rounded-xl bg-neutral-100 overflow-hidden relative">${image}${quantity ? `<span class="absolute top-1.5 right-1.5 bg-primary text-white text-[11px] px-2 py-0.5 rounded-full font-bold tabular-nums${popClass}">${quantity}</span>` : ''}</div><h4 class="text-xs font-bold text-neutral-900 mt-1.5 line-clamp-1">${escapeHtml(product.name)}</h4><p class="text-[10px] text-neutral-400 line-clamp-1 mt-0.5">${escapeHtml(product.description || '')}</p></div><div class="mt-2 pt-1.5 border-t border-neutral-100 flex items-center justify-between gap-1"><span class="${priceCls} font-extrabold text-primary min-w-0 truncate whitespace-nowrap tabular-nums">${formatMoney(product.price_vnd)} đ</span>${action}</div>`;
+    const dividerCls = quantity > 0 ? 'border-orange-200/60' : 'border-neutral-100';
+    card.innerHTML = `<h4 class="text-[13px] font-bold text-neutral-900 leading-snug line-clamp-2">${escapeHtml(product.name)}</h4><div class="mt-2.5 pt-2 border-t ${dividerCls} flex items-center justify-between gap-1"><span class="${priceCls} font-extrabold text-primary min-w-0 truncate whitespace-nowrap tabular-nums">${formatMoney(product.price_vnd)} đ</span>${action}</div>`;
     card.addEventListener('click', () => addToCart(product.id));
     card.querySelectorAll('[data-step]').forEach((button) => {
       button.addEventListener('click', (event) => {
@@ -147,8 +149,6 @@ function renderCartUI(fromInteraction) {
   }
   setText('sheet-cart-badge', `${totals.count} món`);
   setText('sheet-total-price', `${formatMoney(totals.amount)} đ`);
-  const methodLabel = document.getElementById('dock-cart-method-label');
-  if (methodLabel) methodLabel.textContent = state.paymentMethod === 'cash' ? '• Tiền mặt' : '• Chuyển khoản';
   const rows = document.getElementById('sheet-cart-items');
   if (!rows) return;
   rows.replaceChildren();
@@ -172,7 +172,6 @@ function renderCartUI(fromInteraction) {
 
 function openCartSheet() {
   showOverlay(document.getElementById('sales-cart-sheet'));
-  requestAnimationFrame(() => positionSlidingPill('sheet-pay-pill', `sheet-pay-${state.paymentMethod}`));
 }
 function closeCartSheet() { hideOverlay(document.getElementById('sales-cart-sheet')); }
 
@@ -183,18 +182,6 @@ function clearCart() {
   closeCartSheet();
 }
 
-function setPaymentMethod(method) {
-  state.paymentMethod = method === 'transfer' ? 'transfer' : 'cash';
-  ['cash', 'transfer'].forEach((value) => {
-    const button = document.getElementById(`sheet-pay-${value}`);
-    if (button) button.className = value === state.paymentMethod
-      ? 'relative px-2.5 py-1 text-xs font-semibold rounded-md text-neutral-900 whitespace-nowrap transition-colors'
-      : 'relative px-2.5 py-1 text-xs font-semibold rounded-md text-neutral-600 hover:text-neutral-900 whitespace-nowrap transition-colors';
-  });
-  positionSlidingPill('sheet-pay-pill', `sheet-pay-${state.paymentMethod}`);
-  renderCartUI();
-}
-
 async function confirmOrder() {
   if (state.busy) return;
   pruneCart();
@@ -202,7 +189,7 @@ async function confirmOrder() {
   if (!items.length || state.busy) return;
   setBusy(true);
   try {
-    await runWrite('orders.create', { items, paymentMethod: state.paymentMethod });
+    await runWrite('orders.create', { items, paymentMethod: 'cash' });
     clearCart();
     closeCartSheet();
     await refreshAll(true);
