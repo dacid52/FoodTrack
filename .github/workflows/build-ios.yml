@@ -30,9 +30,14 @@ jobs:
       - name: Build unsigned .app
         run: |
           cd ios
-          WORKSPACE=$(find . -maxdepth 1 -name "*.xcworkspace" -print -quit | sed 's|^\./||')
-          SCHEME="${WORKSPACE%.xcworkspace}"
+          WORKSPACE=$(find . -maxdepth 1 -name "*.xcworkspace" | head -n 1 | sed 's|^\./||')
           if [ -z "$WORKSPACE" ]; then echo "No .xcworkspace found"; exit 1; fi
+          SCHEME_FILE=$(find . -maxdepth 4 -path "*.xcodeproj/xcshareddata/xcschemes/*.xcscheme" | head -n 1)
+          if [ -n "$SCHEME_FILE" ]; then
+            SCHEME=$(basename "$SCHEME_FILE" .xcscheme)
+          else
+            SCHEME="${WORKSPACE%.xcworkspace}"
+          fi
           echo "Building workspace=$WORKSPACE scheme=$SCHEME"
           xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" \
             -configuration Release -sdk iphoneos \
